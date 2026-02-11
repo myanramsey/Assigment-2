@@ -1,0 +1,76 @@
+# CAP4730: Assignment 1 - Ray Tracer Warmup
+
+## Student Information
+**Name:** Mya Ramsey  
+**Assignment:** Homework 1 (Ray Tracer Warmup)  
+**Date:** Spring 2026
+
+---
+
+## Project Overview
+This project is a C++ implementation of a basic Ray Tracer. It renders a 3D scene containing mathematical primitives (spheres) using an **Orthographic Projection** camera.
+
+The rendering engine calculates ray-sphere intersections from scratch without using any external ray-tracing libraries. The resulting pixel data is written to a raw RGB array and displayed in a window using OpenGL textures.
+---
+
+## File Structure
+This project follows a standard C++ directory layout:
+
+* **`src/`**
+    * `simpleTexture.cpp`: The main entry point. Contains the rendering loop, ray generation logic, and OpenGL display code.
+* **`include/`**
+    * `ray.h`: Class definition for a 3D Ray (Origin + t * Direction).
+    * `sphere.h`: Sphere object class containing the `intersect()` logic.
+    * `vector3.h`: Helper class for vector math (dot product, cross product, normalization).
+* **`Makefile`**: Automated build script for compiling the project.
+
+---
+
+## Prerequisites
+To build and run this project, you need a C++ compiler and the standard OpenGL helper libraries.
+
+* **Compiler:** g++ (Supporting C++11)
+* **Libraries:** * GLFW (Windowing & Input)
+    * GLEW (OpenGL Extension Wrangler)
+    * OpenGL (Core Framework)
+
+---
+
+## How to Compile & Run
+
+### Option 1: macOS (Apple Silicon or Intel)
+1.  **Install Dependencies** (if missing):
+    ```bash
+    brew install glfw glew
+    ```
+2.  **Compile:**
+    Open a terminal in the project root and run:
+    ```bash
+    make
+    ```
+3.  **Run:**
+    ```bash
+    ./raytracer
+    ```
+
+### Option 2: Windows (MinGW / Git Bash)
+1.  **Setup:** Ensure you have MinGW installed and have downloaded the **GLFW** and **GLEW** binaries.
+2.  **Configure Makefile:**
+    Open the `Makefile` in a text editor. Look for the "WINDOWS" section and update the `SYS_INCLUDES` and `LIBRARY_PATHS` variables to point to the folders where you saved GLFW/GLEW on your specific machine.
+3.  **Compile:**
+    ```bash
+    mingw32-make
+    ```
+4.  **Run:**
+    ```bash
+    raytracer.exe
+    ```
+
+---
+
+## Controls
+Once the application is running, you can move the camera to verify the scene geometry (Part 3 of the assignment):
+
+* **W / S** : Rotate Camera Pitch (Move Up / Down)
+* **A / D** : Rotate Camera Yaw (Move Left / Right)
+* **ESC** : Close the window and exit
