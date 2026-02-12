@@ -3,72 +3,54 @@
 
 #include "object.h"
 
-class sphere{
-    public:
-        float radius; 
-        vector3 origin; 
-        vector3 rgbColor;
+class sphere : public Object {
 
-        vector3 ambientLightK; // Ambient Light Coefficient
-        float specularLightK; // Specular Light Coefficient (Not used in this assignment, but added for future expansion)
+public:
+float radius; 
+vector3 origin; 
 
-        // Constructors
-        sphere() : radius(1.0f), origin(vector3()), rgbColor(vector3(1.0f, 1.0f, 1.0f)) {}; // Sphere @ origin with radius 1 and white color
-        sphere(float r, const vector3& o, const vector3& color, const vector3 la, const float ks) : radius(r), origin(o), rgbColor(color), ambientLightK(la), specularLightK(ks) {};
+// Constructors
+sphere(float r, vector3 o, vector3 rgb, vector3 amb, float shine) 
+: radius(r), origin(o) {
+    // Set properties inherited from Object
+    this->color = rgb;
+    this->ambientK = amb;        // Use the custom ambient
+    this->diffuseK = rgb;        // Usually diffuse is same as base color
+    this->specularK = vector3(1.0f, 1.0f, 1.0f); // White highlights
+    this->shininess = shine;
+}
 
-        // Methods
-        bool intersect(const ray& r, float &t_closest) const {
-            // Ray-Sphere Intersection Test use discriminant method!
-            // Vector from sphere center to ray origin -> L
-            vector3 centerToRay = r.origin - origin; 
+// Methods
+bool intersect(const ray& r, float &t_closest, vector3& normal) const override {
+        vector3 centerToRay = r.origin - origin; 
+        float A = r.direction.dotProduct(r.direction);
+        float B = 2.0f * r.direction.dotProduct(centerToRay);
+        float C = centerToRay.dotProduct(centerToRay) - (radius * radius);
+        float discriminant = (B * B) - (4 * A * C); 
 
-            // Coefficients for quadratic equation
-            // A = d * d 
-            float A = r.direction.dotProduct(r.direction);
-            // B = 2d * (L)
-            float B = 2.0f * r.direction.dotProduct(centerToRay);
-            // C = L * L - r^2
-            float C = centerToRay.dotProduct(centerToRay) - (radius * radius);
+        if (discriminant < 0) return false; 
 
-            // Discriminant
-            float discriminant =( B * B) - (4 * A * C); 
+        float sqrtD = std::sqrt(discriminant);
+        float t1 = (-B - sqrtD) / (2.0f * A);
+        float t2 = (-B + sqrtD) / (2.0f * A);
 
-            if (discriminant < 0) {
-                return false; // No intersection
-            } 
-            else {
-                // Compute the two possible intersection distances along the ray
-                float sqrtDiscriminant = std::sqrt(discriminant);
-                float t1 = (-B - sqrtDiscriminant) / (2.0f * A);
-                float t2 = (-B + sqrtDiscriminant) / (2.0f * A);
+        float t_hit = -1.0f;
 
-                // Check if either intersection is within the valid range
-                if (t1 >= 0.001f && t1 <= t_closest) {
-                    t_closest = t1;
-                    return true; // Intersection at t1
-                }
-                if (t2 >= 0.001f && t2 <= t_closest) {
-                    t_closest = t2;
-                    return true; // Intersection at t2
-                }
-                return false; // Intersections are out of range
-            }
-        }
-        vector3 getNormal(const vector3& point) const {
-            // Normal is the vector from the sphere center to the point of intersection, normalized
-            return (point - origin).normalize();
+        // Find smallest valid t
+        if (t1 > 0.001f && t1 < t_closest) t_hit = t1;
+        if (t2 > 0.001f && t2 < t_closest) {
+            if (t_hit < 0.0f || t2 < t_hit) t_hit = t2;
         }
 
-
-
-
-
+        if (t_hit > 0.001f) {
+            t_closest = t_hit;
+            // Calculate Normal: (HitPoint - Center).normalize()
+            vector3 hitPoint = r.origin + r.direction * t_closest;
+            normal = (hitPoint - origin).normalize();
+            return true;
+        }
+        return false;
+    }
 }; 
-
-
-
-
-
-
 
 #endif 

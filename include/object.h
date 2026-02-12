@@ -8,10 +8,14 @@ class Object {
 public:
     // Material Properties
     vector3 color;
-    vector3 ka, kd, ks; // Ambient, Diffuse, Specular coefficients
+    vector3 ambientK, diffuseK, specularK; // Ambient, Diffuse, Specular coefficients
     float shininess;
 
-    Object() : color(1,1,1), ka(0.1,0.1,0.1), kd(0.8,0.8,0.8), ks(1,1,1), shininess(50) {}
+    // Glazing Properties
+    bool isGlazed;
+    float reflectivity; // 0.0 (non-reflective) to 1
+
+    Object() : color(1,1,1), ambientK(0.1,0.1,0.1), diffuseK(0.8,0.8,0.8), specularK(1,1,1), shininess(50) {}
 
     // Pure Virtual Function: Children MUST implement this!
     virtual bool intersect(const ray& r, float& t_closest, vector3& n) const = 0;

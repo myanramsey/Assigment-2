@@ -6,18 +6,22 @@
 // Own Classes 
 #include "vector3.h"
 #include "ray.h"
-#include "sphere.h"
 #include "camera.h"
+#include "object.h"
+#include "sphere.h"      
 #include "tetrahedron.h"
+#include "plane.h"
 
+// Standard Libraries 
 #include <iostream>
 #include <vector>
 #include <cmath>
+#include <algorithm> 
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow *window);
 
-// settings (screen size)
+// Settings (screen size)
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 800;
 
@@ -97,19 +101,101 @@ bool intersectAxis(const ray& r, int axis, const vector3& center, float radius, 
     return false;
 }
 
+// Recursive Ray Tracing Function
+vector3 traceRay(const ray& r, std::vector<Object*>& scene, int depth, Object* lightBulb) {
+    // Base Case: If ray has bounced too many times, stop.
+    if (depth <= 0) return vector3(0.1f, 0.1f, 0.1f); // Return background color
+
+    float t_closest = 1e5f;
+    Object* hitObject = nullptr;
+    vector3 hitNormal;
+
+    // Find Closest Intersection
+    for (Object* obj : scene) {
+        if (obj == lightBulb) continue; // Don't self-intersect light for primary rays
+        if (obj->intersect(r, t_closest, hitNormal)) {
+            hitObject = obj;
+        }
+    }
+
+    // Check Light Bulb Intersection (Visual only)
+    float t_light = 1e5f;
+    vector3 n_light;
+    if (lightBulb->intersect(r, t_light, n_light)) {
+        if (t_light < t_closest) return vector3(1, 1, 1); // Draw Light as White
+    }
+
+    // Shading & Recursion
+    if (hitObject) {
+        vector3 hitPoint = r.origin + r.direction * t_closest;
+        vector3 vL = (lightPos - hitPoint).normalize();
+        vector3 vE = (camera.eye - hitPoint).normalize();
+        vector3 vH = (vL + vE).normalize();
+
+        // Shadow Check: Cast a ray from hitPoint to lightPos and see if it hits anything
+        bool isShadowed = false;
+        vector3 toLight = lightPos - hitPoint;
+        float distToLight = std::sqrt(toLight.dotProduct(toLight));
+        
+        ray shadowRay(hitPoint + (hitNormal * 0.001f), vL);
+        float t_shadow = distToLight;
+        vector3 dummyN;
+        
+        for (Object* obj : scene) {
+            if (obj == lightBulb) continue;
+            if (obj->intersect(shadowRay, t_shadow, dummyN)) {
+                isShadowed = true;
+                break;
+            }
+        }
+
+        // Diffuse, Specular Shading (Phong Model), and Ambient
+        vector3 ambient = hitObject->ambientK.vectorMultpilcation(ambientIntensity);
+        vector3 diffuse(0,0,0);
+        vector3 specular(0,0,0);
+
+        if (!isShadowed) {
+            float dotNL = std::max(0.0f, hitNormal.dotProduct(vL));
+            diffuse = hitObject->diffuseK.vectorMultpilcation(lightColor) * dotNL;
+
+            float dotNH = std::max(0.0f, hitNormal.dotProduct(vH));
+            float specPower = std::pow(dotNH, hitObject->shininess);
+            specular = hitObject->specularK.vectorMultpilcation(lightColor) * specPower;
+        }
+
+        vector3 localColor = ambient + diffuse + specular;
+
+        // Glazed Surface Reflection (Recursive Ray Tracing)
+        if (hitObject->isGlazed) {
+            // Calculate Reflection Direction
+            vector3 reflectDir = r.direction.reflect(hitNormal).normalize();
+            
+            // Offset origin to avoid self-intersection
+            ray reflectRay(hitPoint + (hitNormal * 0.001f), reflectDir);
+            
+            // Call traceRay again with depth - 1
+            vector3 reflectedColor = traceRay(reflectRay, scene, depth - 1, lightBulb);
+            
+            // Blend Local Color with Reflection
+            // Formula: Local + (Reflected * Strength)
+            return localColor + (reflectedColor * hitObject->reflectivity);
+        }
+        return localColor;
+    }
+    return vector3(0.20f, 0.2f, 0.2f); // Background Color
+}
+
 int main()
 {
-    // ------------------------------------------------------------------
-    // 1. Setup (Window, Shaders, Buffers) - RUNS ONCE
-    // ------------------------------------------------------------------
+    // Setup (Window, Shaders, Buffers) - RUNS ONCE
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-#ifdef __APPLE__
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-#endif
+    #ifdef __APPLE__
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+    #endif
 
     GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "Display RGB Array", NULL, NULL);
     if (window == NULL)
@@ -123,7 +209,7 @@ int main()
 
     glewInit();
 
-    // --- Shader Compilation ---
+    // Shader Compilation 
     unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
     glCompileShader(vertexShader);
@@ -156,7 +242,7 @@ int main()
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
-    // --- Vertex Data Setup ---
+    // Vertex Data Setup
     float vertices[] = {
          0.75f,  0.75f, 0.0f,   1.0f, 0.0f, 0.0f,   1.0f, 1.0f, // top right
          0.75f, -0.75f, 0.0f,   0.0f, 1.0f, 0.0f,   1.0f, 0.0f, // bottom right
@@ -185,7 +271,7 @@ int main()
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(6 * sizeof(float)));
     glEnableVertexAttribArray(2);
 
-    // --- Texture Setup ---
+    // Texture Setup 
     unsigned int texture;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -196,7 +282,7 @@ int main()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    // --- Ray Tracer Setup ---
+    // Ray Tracer Setup 
     const int width  = 200; 
     const int height = 200; 
     unsigned char* image = new unsigned char[width * height * 3]; 
@@ -205,25 +291,34 @@ int main()
     vector3 axisCenter(0.0f, 0.0f, 0.0f);
     float axisWidth = 0.02f;
 
-    // Scene Setup - Spheres
-    std::vector<sphere> spheres;
-    // Green Sphere 
-    spheres.push_back(sphere(0.5f, vector3(-0.5f, 0.0f, 0.0f), vector3(0.0f, 1.0f, 0.0f), vector3(0.0f, 0.9f, 0.0f),1.0f)); // Added Ambient Light Coefficient
-    // Blue Sphere
-    spheres.push_back(sphere(0.3f, vector3(0.5f, 0.0f, -0.0f), vector3(0.0f, 0.0f, 1.0f), vector3(0.0f, 0.0f, 0.2f),0.2f)); // Added Ambient Light Coefficient
+    // Scene Setup Objects
+    // Spheres
+    std::vector<Object*> scene;    
+    sphere* sphere1 = new sphere(0.5f, vector3(-0.5f, 0.50f, 0.0f), vector3(0.0f, 1.0f, 0.0f), vector3(0.0f, 0.9f, 0.0f), 100.0f);
+    sphere* sphere2 = new sphere(0.3f, vector3(0.5f, 0.3f, 0.0f), vector3(0.0f, 0.0f, 1.0f), vector3(0.0f, 0.0f, 0.2f), 20.0f);
+    
+    sphere* lightBulb = new sphere(0.1f, lightPos, vector3(1,1,1), vector3(1,1,1), 0.0f);
 
-    // Tetrahedron Setup
+    // Tetrahedron 
     vector3 posTop(0.0f, 0.5f, 0.0f);
     vector3 posLeft(-0.5f, -0.5f, 0.5f);
     vector3 posRight(0.5f, -0.5f, 0.5f);
     vector3 posBack(0.0f, -0.5f, -0.5f);
+    tetrahedron* tetra = new tetrahedron(vector3(0.0f, 0.0f, 0.7f), 0.5f, vector3(1, 0, 1));
 
-    tetrahedron myTetra(posTop, posLeft, posRight, posBack, vector3(1.0f, 0.0f, 1.0f));
+    // Glazing Planed
+    plane* floor = new plane(vector3(0.0f, -0.5f, 0.0f), vector3(0.0f, 1.0f, 0.0f), vector3(0.5f, 0.5f, 0.5f));
+    floor->isGlazed = true;
+    floor->reflectivity = .50f; 
 
+    scene.push_back(sphere1);
+    scene.push_back(sphere2);
+    scene.push_back(tetra);
+    scene.push_back(lightBulb);
+    scene.push_back(floor);
 
     // Ray Tracing Loop
-    while (!glfwWindowShouldClose(window))
-    {
+    while (!glfwWindowShouldClose(window)){
         // Time & Input
         float currentFrame = (float)glfwGetTime();
         deltaTime = currentFrame - lastFrame;
@@ -232,99 +327,69 @@ int main()
 
         // Update Camera (Animation)
         processInput(window);
-       
 
-        // C. Ray Tracing Loop
-        for (int y = 0; y < height; y++){
-            for (int x = 0; x < width; x++){
-                float u_coor =  ((float(x) + 0.5f) / width) * 2.0f - 1.0f;
+        // Update Light Position (Animation)
+        lightBulb->origin = lightPos;
+        sphere1->origin.y = 0.3f * std::sin(currentFrame); 
+        sphere2->origin.y = 0.3f * std::sin(currentFrame + 1.5f); // Offset so they don't move in sync
+
+        // Move Tetrahedron up and down
+        vector3 newPos(0.0f, 0.2f * sin(currentFrame), 0.7f); // Bobs up and down
+        float newAngle = currentFrame * 2.0f;                 // Rotates continuously
+
+        // Update the object
+        tetra->updateTransform(newPos, newAngle);
+
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                // Generate Ray for current pixel (x, y)
+                float u_coor = ((float(x) + 0.5f) / width) * 2.0f - 1.0f;
                 float v_coor = ((float(y) + 0.5f) / height) * 2.0f - 1.0f;
                 u_coor *= (float(width) / height); 
-
-                // Generate Ray from Camera
                 ray r = camera.generateRay(u_coor, v_coor);
 
                 vector3 pixelColor(0.2f, 0.2f, 0.2f); 
                 float t_closest = 1e5f;
 
-                // Red Axis (X)
-                if (intersectAxis(r, 0, axisCenter, axisWidth, t_closest)) {
-                    pixelColor = vector3(1.0f, 0.0f, 0.0f);
+
+                // Draw Axis (Debug)
+                if (intersectAxis(r, 0, axisCenter, axisWidth, t_closest)) pixelColor = vector3(1.0f, 0.0f, 0.0f);
+                else if (intersectAxis(r, 1, axisCenter, axisWidth, t_closest)) pixelColor = vector3(0.0f, 1.0f, 0.0f);
+                else if (intersectAxis(r, 2, axisCenter, axisWidth, t_closest)) pixelColor = vector3(0.0f, 0.0f, 1.0f);
+                else{
+                    pixelColor = traceRay(r, scene, 3, lightBulb);
                 }
-                // Green Axis (Y)
-                if (intersectAxis(r, 1, axisCenter, axisWidth, t_closest)) {
-                    pixelColor = vector3(0.0f, 1.0f, 0.0f);
-                }
-                // Blue Axis (Z)
-                if (intersectAxis(r, 2, axisCenter, axisWidth, t_closest)) {
-                    pixelColor = vector3(0.0f, 0.0f, 1.0f);
-                }
-
-                myTetra.intersect(r, t_closest, pixelColor);
-
-                for (size_t i = 0; i < spheres.size(); i++){
-                    if (spheres[i].intersect(r, t_closest)) {
-                        // Geometry Vectors
-                        vector3 hitPoint = r.origin + r.direction * t_closest;
-                        vector3 n = spheres[i].getNormal(hitPoint);
-                        vector3 vL = (lightPos - hitPoint).normalize();
-                        
-                        // Caculate the Half-Vector for Blinn-Phong Specular from the Light and Position of the Camera
-                        vector3 vE = (camera.eye - hitPoint).normalize(); 
-                        vector3 vH = (vL + vE).normalize();
-
-                        // Ambient
-                        vector3 ambientColor = spheres[i].rgbColor.vectorMultpilcation(ambientIntensity);
-
-                        // Diffuse
-                        float dotNL = std::max(0.0f, n.dotProduct(vL));
-                        vector3 diffuseColor = spheres[i].rgbColor.vectorMultpilcation(lightColor) * dotNL;
-
-                        // Specular (Blinn-Phong)
-                        float shininess = 50.0f; 
-                        float dotNH = std::max(0.0f, n.dotProduct(vH));
-                        float specPower = std::pow(dotNH, shininess);
-                        vector3 specularColor = lightColor * (spheres[i].specularLightK * specPower);
-
-                        pixelColor = ambientColor + diffuseColor + specularColor;
-                        
-                        // Prevent the "Black Hole" artifact by ensuring values don't exceed 1.0
-
-                        if (pixelColor.x > 1.0f) pixelColor.x = 1.0f;
-                        if (pixelColor.y > 1.0f) pixelColor.y = 1.0f;
-                        if (pixelColor.z > 1.0f) pixelColor.z = 1.0f;
-                    }
-                }
-
-                // Write Color to Image Array
+                
+                // Clamp
+                if (pixelColor.x > 1.0f) pixelColor.x = 1.0f;
+                if (pixelColor.y > 1.0f) pixelColor.y = 1.0f;
+                if (pixelColor.z > 1.0f) pixelColor.z = 1.0f;
+                
                 int idx = (y * width + x) * 3;
                 image[idx]   = (unsigned char)(pixelColor.x * 255.0f);
                 image[idx+1] = (unsigned char)(pixelColor.y * 255.0f);
                 image[idx+2] = (unsigned char)(pixelColor.z * 255.0f);
-            }
-        }
+            } 
+        } 
 
-        // Render (Had to Adjust to work with the movement added with WASD)
-        // Bind Texture
+        // Update Texture and Render
         glBindTexture(GL_TEXTURE_2D, texture);
-        // Upload new pixels
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, image);
-
-        // Clear screen
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
-
-        // Draw quad
         glUseProgram(shaderProgram);
         glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-
-        // Swap buffers
         glfwSwapBuffers(window);
         glfwPollEvents();
-    }
-    
+    } // End of While loop
+          
     // Cleanup
+    for (Object* obj : scene) {
+        delete obj;
+    }
+    scene.clear();
+
     delete[] image;
     glDeleteVertexArrays(1, &VAO);
     glDeleteBuffers(1, &VBO);
@@ -345,7 +410,8 @@ void processInput(GLFWwindow *window)
             eKeyPressed = true;
             std::cout << "Switched Mode" << std::endl;
         }
-    } else {
+    } 
+    else {
         eKeyPressed = false;
     }
 
@@ -367,6 +433,27 @@ void processInput(GLFWwindow *window)
     if (camera.camPitch < -1.5f)camera.camPitch = -1.5f;
 
     camera.UpdateView();
+
+    // LIGHT CONTROLS (IJKL + UO)
+    float lightSpeed = 2.5f * deltaTime; 
+    bool lightChanged = false;
+
+    // X-Axis (Left/Right)
+    if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS) { lightPos.x -= lightSpeed; lightChanged = true; }
+    if (glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS) { lightPos.x += lightSpeed; lightChanged = true; }
+    
+    // Y-Axis (Up/Down)
+    if (glfwGetKey(window, GLFW_KEY_I) == GLFW_PRESS) { lightPos.y += lightSpeed; lightChanged = true; }
+    if (glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS) { lightPos.y -= lightSpeed; lightChanged = true; }
+
+    // Z-Axis (Forward/Back)
+    if (glfwGetKey(window, GLFW_KEY_U) == GLFW_PRESS) { lightPos.z -= lightSpeed; lightChanged = true; }
+    if (glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS) { lightPos.z += lightSpeed; lightChanged = true; }
+
+    // Debug Print (Acts like a slider value display)
+    if (lightChanged) {
+        std::cout << "Light Pos: [" << lightPos.x << ", " << lightPos.y << ", " << lightPos.z << "]" << std::endl;
+    }
 }
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height)

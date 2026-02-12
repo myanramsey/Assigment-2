@@ -13,7 +13,6 @@ class vector3{
         float z;
 
         // Constructors
-        // Uses Initializer List! 
         vector3(): x(0), y(0), z(0) {};
         vector3(float x, float y, float z) : x(x), y(y), z(z) {};
 
@@ -43,6 +42,9 @@ class vector3{
         vector3 normalize() const{
             float magnitude = std::sqrt(x*x + y*y + z*z);
             return vector3(x / magnitude, y / magnitude, z / magnitude);
+        }
+        vector3 reflect(const vector3& normal) const {
+            return *this - (normal * (2.0f * this->dotProduct(normal)));
         }
 
 

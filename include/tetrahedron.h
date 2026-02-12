@@ -1,45 +1,84 @@
 #ifndef TETRAHEDRON_H
 #define TETRAHEDRON_H
 
-#include "vector3.h"
-#include "traingle.h" // Updated include name
+#include "object.h"
+#include "traingle.h" 
 #include <vector>
+#include <cmath> // Required for sin() and cos()
 
-class tetrahedron
-{
+class tetrahedron : public Object {
 public:
     std::vector<Triangle> faces;
+    vector3 origin;
+    float scale;     // New: Remember the size
+    float rotationY; // New: Track the rotation angle (in radians)
 
-    tetrahedron(const vector3 top, const vector3 frontLeft, const vector3 frontRight, const vector3 back, const vector3 color) {
-        
-        // Debug Colors so you can tell faces apart
-        vector3 cTop   = color;
-        vector3 cLeft  = vector3(1.0f,0.0f,0.0f);
-        vector3 cRight = vector3(0.0f,1.0f,0.0f);
-        vector3 cBot   = vector3(0.0f,0.0f,1.0f);
+    tetrahedron(vector3 center, float s, vector3 col) {
+        this->origin = center;
+        this->scale = s;
+        this->color = col;
+        this->rotationY = 0.0f; // Default to 0 rotation
 
-        // Ensure Counter-Clockwise (CCW) Winding for outward normals
-        
-        // Face 1: Front (Top -> Left -> Right)
-        faces.push_back(Triangle(top, frontLeft, frontRight, cTop));
-        
-        // Face 2: Right Side (Top -> Right -> Back)
-        faces.push_back(Triangle(top, frontRight, back, cRight));
+        // Material properties
+        this->ambientK = col * 0.2f;
+        this->diffuseK = col;
+        this->specularK = vector3(1, 1, 1);
+        this->shininess = 10.0f;
 
-        // Face 3: Left Side (Top -> Back -> Left) 
-        faces.push_back(Triangle(top, back, frontLeft, cLeft));
+        // Build the initial shape
+        buildGeometry();
+    }
 
-        // Face 4: Bottom (Left -> Back -> Right) -- Normals pointing Down/Out
-        faces.push_back(Triangle(frontLeft, back, frontRight, cBot));
+    // Call this in your main loop to animate!
+    void updateTransform(vector3 newPosition, float angleRadians) {
+        this->origin = newPosition;
+        this->rotationY = angleRadians;
+        buildGeometry(); // Re-calculate the triangles with new settings
+    }
+
+    void buildGeometry() {
+        faces.clear(); // Clear old triangles
+
+        // 1. Define local vertices relative to (0,0,0)
+        vector3 v[4] = {
+            vector3(0, 1, 0),
+            vector3(-0.943f, -0.333f, 0),
+            vector3(0.471f, -0.333f, 0.816f),
+            vector3(0.471f, -0.333f, -0.816f)
+        };
+
+        vector3 p[4];
+        float cosT = std::cos(rotationY);
+        float sinT = std::sin(rotationY);
+
+        // 2. Transform each vertex
+        for (int i = 0; i < 4; i++) {
+            // A. Scale first
+            vector3 scaled = v[i] * scale;
+
+            // B. Rotate around Y-Axis
+            // Formula: x' = x*cos - z*sin, z' = x*sin + z*cos
+            float rX = scaled.x * cosT - scaled.z * sinT;
+            float rZ = scaled.x * sinT + scaled.z * cosT;
+            float rY = scaled.y;
+
+            // C. Translate to origin
+            p[i] = this->origin + vector3(rX, rY, rZ);
+        }
+
+        // 3. Rebuild the 4 faces
+        faces.push_back(Triangle(p[0], p[1], p[2], color));
+        faces.push_back(Triangle(p[0], p[2], p[3], color));
+        faces.push_back(Triangle(p[0], p[3], p[1], color));
+        faces.push_back(Triangle(p[1], p[3], p[2], color));
     }
     
-    // This loop logic is correct now that Triangle::intersect checks t_closest!
-    bool intersect(const ray& r, float &t_closest, vector3& hitColor) const {
+    bool intersect(const ray& r, float &t_closest, vector3& hitNormal) const override {
         bool hitAnything = false;
-
+        // Iterate through all 4 triangular faces
         for (int i = 0; i < 4; i++) {
             if (faces[i].intersect(r, t_closest)) {
-                hitColor = faces[i].rgbColor;
+                hitNormal = faces[i].normal;
                 hitAnything = true;
             }
         }

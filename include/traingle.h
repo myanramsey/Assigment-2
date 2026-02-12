@@ -37,9 +37,8 @@ public:
         // A. Is t positive? (Is it in front of the camera?)
         // B. Is t smaller than t_closest? (Is it closer than what we've already hit?)
         if (t < 0.001f || t > t_closest) return false;
-        // --- CRITICAL FIX END ---
 
-        // 3. Inside-Outside Test
+        // Inside-Outside Test
         vector3 x = r.at(t); 
 
         // Edge 0 (v0 -> v1)
