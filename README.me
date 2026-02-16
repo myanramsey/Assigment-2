@@ -1,76 +1,69 @@
-# CAP4730: Assignment 1 - Ray Tracer Warmup
+# CAP4730: Assignment 2 - First-Hit Ray Tracer
 
-## Student Information
 **Name:** Mya Ramsey  
-**Assignment:** Homework 1 (Ray Tracer Warmup)  
-**Date:** Spring 2026
+**Assignment:** Assignment 2 (First-Hit Ray Tracer)  
+**Date:** 02/16/2026
 
 ---
 
 ## Project Overview
-This project is a C++ implementation of a basic Ray Tracer. It renders a 3D scene containing mathematical primitives (spheres) using an **Orthographic Projection** camera.
+This project is an advanced C++ implementation of a First-Hit Ray Tracer. It builds upon the initial warmup to render a complex 3D scene containing spheres, a floor plane, and a dynamic tetrahedron. The engine calculates ray-object intersections from scratch and features a complete shading and interaction model.
 
-The rendering engine calculates ray-sphere intersections from scratch without using any external ray-tracing libraries. The resulting pixel data is written to a raw RGB array and displayed in a window using OpenGL textures.
+### Key Features:
+* **Perspective & Orthographic Views:** Supports both parallel and perspective camera geometry with real-time toggling.
+* **Phong Shading Model:** Implements Ambient, Diffuse, and Specular components to reflect realistic material properties.
+* **Hard Shadows:** Dynamic shadow calculation using shadow rays cast from hit points toward the light source.
+* **Glazed Surfaces:** Recursive ray tracing to simulate reflective surfaces, specifically applied to the floor of the scene.
+* **Dynamic Animations:** Interactive orbiting camera and objects (spheres and tetrahedron) that bob and rotate in real-time.
+* **Interactive Lighting:** A movable point light source that can be manipulated via keyboard input.
+
 ---
 
 ## File Structure
 This project follows a standard C++ directory layout:
 
 * **`src/`**
-    * `simpleTexture.cpp`: The main entry point. Contains the rendering loop, ray generation logic, and OpenGL display code.
+    * `simpleTexture.cpp`: The main entry point containing the rendering loop, ray tracing logic (`traceRay`), and OpenGL texture display.
 * **`include/`**
-    * `ray.h`: Class definition for a 3D Ray (Origin + t * Direction).
-    * `sphere.h`: Sphere object class containing the `intersect()` logic.
-    * `vector3.h`: Helper class for vector math (dot product, cross product, normalization).
-* **`Makefile`**: Automated build script for compiling the project.
+    * `object.h`: Base class for all scene objects, defining material and glazing properties.
+    * `camera.h`: Manages camera basis vectors and ray generation for both Perspective and Orthographic modes.
+    * `sphere.h`: Sphere geometry and intersection logic.
+    * `plane.h`: Infinite plane geometry used for the glazed floor.
+    * `tetrahedron.h`: Composite object managing four triangular faces for a solid shape.
+    * `traingle.h`: Core triangle intersection math used by the tetrahedron.
+    * `ray.h`: Class definition for a 3D Ray (Origin + direction).
+    * `vector3.h`: Helper class for 3D vector math, including dot/cross products and reflection formulas.
+* **`Makefile`**: Automated build script for compiling the project on macOS and Windows.
 
 ---
 
-## Prerequisites
-To build and run this project, you need a C++ compiler and the standard OpenGL helper libraries.
+## Controls
+The application provides full interactive control over the scene parameters:
 
-* **Compiler:** g++ (Supporting C++11)
-* **Libraries:** * GLFW (Windowing & Input)
-    * GLEW (OpenGL Extension Wrangler)
-    * OpenGL (Core Framework)
+### Camera & View
+* **W / S**: Rotate Camera Pitch (Move Up / Down)
+* **A / D**: Rotate Camera Yaw (Move Left / Right)
+* **E**: Toggle between **Perspective** and **Orthographic** modes
+
+### Lighting (Bonus Feature)
+* **I / K**: Move Light Up / Down (Y-axis)
+* **J / L**: Move Light Left / Right (X-axis)
+* **U / O**: Move Light Forward / Backward (Z-axis)
+
+### System
+* **ESC**: Close the window and exit
 
 ---
 
 ## How to Compile & Run
 
-### Option 1: macOS (Apple Silicon or Intel)
-1.  **Install Dependencies** (if missing):
-    ```bash
-    brew install glfw glew
-    ```
-2.  **Compile:**
-    Open a terminal in the project root and run:
-    ```bash
-    make
-    ```
-3.  **Run:**
-    ```bash
-    ./raytracer
-    ```
+### macOS
+1.  **Install Dependencies**: `brew install glfw glew`
+2.  **Compile**: Run `make` in the root directory
+3.  **Run**: `./raytracer`
 
-### Option 2: Windows (MinGW / Git Bash)
-1.  **Setup:** Ensure you have MinGW installed and have downloaded the **GLFW** and **GLEW** binaries.
-2.  **Configure Makefile:**
-    Open the `Makefile` in a text editor. Look for the "WINDOWS" section and update the `SYS_INCLUDES` and `LIBRARY_PATHS` variables to point to the folders where you saved GLFW/GLEW on your specific machine.
-3.  **Compile:**
-    ```bash
-    mingw32-make
-    ```
-4.  **Run:**
-    ```bash
-    raytracer.exe
-    ```
-
----
-
-## Controls
-Once the application is running, you can move the camera to verify the scene geometry (Part 3 of the assignment):
-
-* **W / S** : Rotate Camera Pitch (Move Up / Down)
-* **A / D** : Rotate Camera Yaw (Move Left / Right)
-* **ESC** : Close the window and exit
+### Windows (MinGW)
+1.  **Setup**: Ensure GLFW and GLEW binaries are installed.
+2.  **Configure**: Update the `Makefile` paths to point to your local library folders.
+3.  **Compile**: `mingw32-make`
+4.  **Run**: `raytracer.exe`

@@ -163,7 +163,7 @@ vector3 traceRay(const ray& r, std::vector<Object*>& scene, int depth, Object* l
             specular = hitObject->specularK.vectorMultpilcation(lightColor) * specPower;
         }
 
-        vector3 localColor = ambient + diffuse + specular;
+        vector3 localColor = ambient + diffuse + specular; 
 
         // Glazed Surface Reflection (Recursive Ray Tracing)
         if (hitObject->isGlazed) {
@@ -353,12 +353,12 @@ int main()
 
 
                 // Draw Axis (Debug)
-                if (intersectAxis(r, 0, axisCenter, axisWidth, t_closest)) pixelColor = vector3(1.0f, 0.0f, 0.0f);
-                else if (intersectAxis(r, 1, axisCenter, axisWidth, t_closest)) pixelColor = vector3(0.0f, 1.0f, 0.0f);
-                else if (intersectAxis(r, 2, axisCenter, axisWidth, t_closest)) pixelColor = vector3(0.0f, 0.0f, 1.0f);
-                else{
-                    pixelColor = traceRay(r, scene, 3, lightBulb);
-                }
+                // if (intersectAxis(r, 0, axisCenter, axisWidth, t_closest)) pixelColor = vector3(1.0f, 0.0f, 0.0f);
+                // if (intersectAxis(r, 1, axisCenter, axisWidth, t_closest)) pixelColor = vector3(0.0f, 1.0f, 0.0f);
+                // if (intersectAxis(r, 2, axisCenter, axisWidth, t_closest)) pixelColor = vector3(0.0f, 0.0f, 1.0f);
+                
+                pixelColor = traceRay(r, scene, 3, lightBulb);
+                
                 
                 // Clamp
                 if (pixelColor.x > 1.0f) pixelColor.x = 1.0f;
